@@ -201,7 +201,7 @@ fetch(`${window.__BOO_KING_KING_API_HOST__}/v/${window.__BOO_KING_KING_VARIANT__
 後端有一支每日批次 `POST /api/jobs/daily`，**不會自己跑**——Render 免費方案會讓服務
 休眠，睡著的行程裡沒有計時器會醒來，所以觸發必須從外面來。
 
-**一次請求做四件事**（`jobs.py`，各自一個交易，一支失敗不影響其他三支）：
+**一次請求做這幾件事**（`jobs.py`，各自一個交易，一支失敗不影響其他幾支）：
 
 | 步驟 | 做什麼 | 沒跑會怎樣 |
 |---|---|---|
@@ -209,13 +209,15 @@ fetch(`${window.__BOO_KING_KING_API_HOST__}/v/${window.__BOO_KING_KING_VARIANT__
 | `cancelled` | 日期已過卻還沒走完流程的預約 → 取消 | 待辦愈積愈多，**容量計算會把作廢的組別繼續算進去** |
 | `waitlist_expired` | 候補掛超過 3 天、且正選還在 → 取消 | **對玩家的承諾跳票**（介面明寫「候補將於三天後自動失效」） |
 | `listing` | 劇本上下架狀態落地 | 只影響管理員看到的欄位；玩家端是每次查詢即時算的 |
+| `audit_purged` | 管理操作紀錄超過 180 天的刪掉 | 紀錄一直留著，超過說好的保留期限 |
+| `intro_views_saved`／`intro_views_purged` | 簡介頁瀏覽紀錄寫進資料庫、超過 90 天的刪掉 | 暫存在記憶體的瀏覽紀錄要等累積夠多才寫；舊的一直留著，超過隱私權政策寫的 90 天 |
 
 回應裡的 `stale_booked` 是健康指標，**正常永遠是 0**。不是 0 就代表漏跑過，
 到管理員介面按一次「場次整理」補完（那一版不設回看窗口）。
 
-★ 四件任務**不是四個排程**。排程服務眼中的「一個工作」只是一條「什麼時間、打哪個
+★ 這幾件任務**不是幾個排程**。排程服務眼中的「一個工作」只是一條「什麼時間、打哪個
 網址」的規則，它不知道對面做了什麼。塞進同一次請求是因為每次請求都可能要付一次
-冷啟動——拆成四個等於把服務叫醒四次。
+冷啟動——拆開來就要把服務叫醒好幾次。
 
 ##### 冷啟動會撞到逾時（實測）
 
@@ -387,7 +389,8 @@ curl -X POST https://boo-king-king-tutor-arthur-demo.onrender.com/v/tutor-arthur
 預期拿到各步驟的筆數，例如：
 
 ```json
-{"ended": 0, "cancelled": 0, "waitlist_expired": 0, "listing": 0, "stale_booked": 0}
+{"ended": 0, "cancelled": 0, "waitlist_expired": 0, "listing": 0, "audit_purged": 0,
+ "stale_booked": 0, "intro_views_saved": 0, "intro_views_purged": 0}
 ```
 
 - 回 **401** → token 不對
@@ -687,8 +690,8 @@ The backend has a daily batch at `POST /api/jobs/daily` that **does not run itse
 free Render service spins down when idle, and a sleeping process has no timer that will
 wake up. The trigger has to come from outside.
 
-**One request, four tasks** (`jobs.py`, each in its own transaction, so one failing does
-not take the other three down):
+**One request, several tasks** (`jobs.py`, each in its own transaction, so one failing does
+not take the others down):
 
 | Step | What it does | If it never runs |
 |---|---|---|
@@ -696,15 +699,17 @@ not take the other three down):
 | `cancelled` | Bookings whose date has passed without completing the flow → cancel | The to-do list keeps growing, and **capacity still counts groups that are long void** |
 | `waitlist_expired` | Waitlist entries older than 3 days where the booked group still stands → cancel | **A promise to players is broken** — the UI says a waitlist entry expires after three days |
 | `listing` | Persist the listed/delisted status onto the column | Only affects what an admin sees; the player side computes it live on every query |
+| `audit_purged` | Delete admin audit-log entries older than 180 days | Entries are kept past the promised retention period |
+| `intro_views_saved` / `intro_views_purged` | Write buffered intro-page views to the database; delete those older than 90 days | Buffered views wait in memory until enough pile up; old ones outlive the 90 days the privacy policy states |
 
 `stale_booked` in the response is a health signal and is **always 0** in normal operation.
 Anything else means a run was missed — press "場次整理" in the admin UI once to catch up
 (that version applies no lookback window).
 
-★ Four tasks is **not four schedules**. A "job" to a scheduler is only a rule saying
+★ Several tasks is **not several schedules**. A "job" to a scheduler is only a rule saying
 "at this time, call this URL"; it has no idea what happens at the other end. They share
-one request because every request may have to pay a cold start — four jobs would wake the
-service four times.
+one request because every request may have to pay a cold start — separate jobs would wake
+the service once each.
 
 ##### Cold start collides with the timeout (measured)
 
@@ -897,7 +902,8 @@ curl -X POST https://boo-king-king-tutor-arthur-demo.onrender.com/v/tutor-arthur
 Expect a count per step:
 
 ```json
-{"ended": 0, "cancelled": 0, "waitlist_expired": 0, "listing": 0, "stale_booked": 0}
+{"ended": 0, "cancelled": 0, "waitlist_expired": 0, "listing": 0, "audit_purged": 0,
+ "stale_booked": 0, "intro_views_saved": 0, "intro_views_purged": 0}
 ```
 
 - **401** → wrong token
