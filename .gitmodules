@@ -1,6 +1,6 @@
 [submodule "boo-king-king-backend"]
 	path = boo-king-king-backend
-	url = git@github.com-beethoreven:beethoreven/boo-king-king-backend.git
+	url = https://github.com/beethoreven/boo-king-king-backend.git
 [submodule "boo-king-king-web"]
 	path = boo-king-king-web
-	url = git@github.com-beethoreven:beethoreven/boo-king-king-web.git
+	url = https://github.com/beethoreven/boo-king-king-web.git
