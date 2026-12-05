@@ -9,8 +9,7 @@ design/
 # 跨 session 溝通用的臨時文件（報告、提案、討論稿）。
 scratch/
 
-# 開發工具的說明檔與設定只留在本機：跟建置、部署無關，
-# settings.local.json 還是每台機器各自不同。
+# Claude Code 的本機檔案，不進版控。
 CLAUDE.md
-.claude/launch.json
-.claude/settings.local.json
+CLAUDE.local.md
+.claude/
