@@ -88,18 +88,26 @@ git branch -M main && git push -u origin main
    - ★ 設好之後按 **Publish app**，狀態從 Testing 變成 In production。停在 Testing 的話，只有列在測試使用者名單裡的帳號能登入
 3. **Credentials → Create credentials → OAuth client ID**：
    - Application type：**Web application**
-   - Authorized JavaScript origins：
+   - Authorized JavaScript origins：只填這家店的前端網址
      ```
-     http://localhost:5173
-     http://127.0.0.1:5173
      <前端網址>
      ```
    - Authorized redirect URIs：留空（用的是彈出式登入，不走重新導向）
 4. 按 **Create**，複製 **Client ID**。後端的 `GOOGLE_CLIENT_ID` 與前端 `index.html` 的 `__GOOGLE_CLIENT_ID__` 填同一個值；Client Secret 用不到。
 
 ★ 來源只能是「協定＋網域＋埠號」：結尾不要斜線，也不能帶路徑。
-★ 本機與正式共用同一個 Client ID：`index.html` 只寫得下一個，分成兩個的話，本機開發每次都要在網址帶 `?googleClientId=`。
+★ 每家店（包括 demo）各用一個用戶端，不共用：共用的話，一家店的授權來源清單裡會有別家店的網址。
+★ 正式用戶端不加 `http://localhost`：加了的話，任何人在自己電腦的 localhost 開一個頁面，都能拿這家店的 Client ID 叫出 Google 登入。本機測試另外用一個用戶端，見下一段。
 ★ Client ID 不是機密，本來就會出現在網頁原始碼裡；擋住別人盜用的是授權來源的白名單。
+
+**本機測試用的用戶端**（整個專案建一次，之後一直留著）：
+
+1. 在 demo 用的那個專案裡，**Credentials → Create credentials → OAuth client ID**，Application type 選 **Web application**，名稱填 `boo-king-king-web-local`
+2. Authorized JavaScript origins 只填：
+   ```
+   http://localhost:5173
+   ```
+3. 本機後端的 `.env`（不進 git）把 `GOOGLE_CLIENT_ID` 設成這個用戶端的 Client ID；本機前端開 `http://localhost:5173/?googleClientId=<這個 Client ID>`。`?googleClientId=` 只在 localhost 有效，`index.html` 不用改，正式站也不會讀它
 
 #### Part D. Render 後端
 
@@ -426,18 +434,26 @@ No need to create tables: the backend creates everything the first time it conne
    - ★ When done, press **Publish app** so the status goes from Testing to In production. While it stays in Testing, only accounts on the test-user list can sign in
 3. **Credentials → Create credentials → OAuth client ID**:
    - Application type: **Web application**
-   - Authorized JavaScript origins:
+   - Authorized JavaScript origins: only the venue's frontend URL
      ```
-     http://localhost:5173
-     http://127.0.0.1:5173
      <frontend URL>
      ```
    - Authorized redirect URIs: leave empty (sign-in uses the popup flow, not redirects)
 4. Press **Create** and copy the **Client ID**. The backend's `GOOGLE_CLIENT_ID` and the frontend `index.html`'s `__GOOGLE_CLIENT_ID__` take the same value; the client secret is not used.
 
 ★ An origin is scheme + host + port only: no trailing slash and no path.
-★ Local and production share one Client ID: `index.html` holds only one, so with two, local development would need `?googleClientId=` on every visit.
+★ Every venue (the demo included) has its own client; none are shared. A shared client would put one venue's URL in another venue's list of authorized origins.
+★ Never add `http://localhost` to a live client: with it, anyone can open a page on localhost on their own computer and bring up Google sign-in with this venue's Client ID. Local testing uses a separate client, described next.
 ★ The Client ID is not a secret — it is visible in the page source anyway. What stops others from using it is the authorized-origins allowlist.
+
+**The local test client** (create it once for the whole project and keep it):
+
+1. In the project the demo uses, **Credentials → Create credentials → OAuth client ID**, Application type **Web application**, named `boo-king-king-web-local`
+2. Authorized JavaScript origins, only:
+   ```
+   http://localhost:5173
+   ```
+3. The local backend's `.env` (never committed) sets `GOOGLE_CLIENT_ID` to this client's ID; open the local frontend as `http://localhost:5173/?googleClientId=<this Client ID>`. `?googleClientId=` works only on localhost, so `index.html` stays unchanged and the live sites never read it
 
 #### Part D. Render backend
 
