@@ -80,34 +80,40 @@ git branch -M main && git push -u origin main
 
 #### Part C. Google OAuth（每家店一個用戶端）
 
-1. <https://console.cloud.google.com> → 左上角選（或新增）這家店要用的專案，確認已經切換過去
-2. 左側 **APIs & Services → OAuth consent screen**（新版介面叫 Google Auth Platform）：
-   - User type 選 **External**
-   - App name 填店名（玩家登入時會看到），兩個聯絡 email 填店家的信箱
-   - Scopes 不用加：登入只用到基本的 email 與姓名
-   - ★ 設好之後按 **Publish app**，狀態從 Testing 變成 In production。停在 Testing 的話，只有列在測試使用者名單裡的帳號能登入
-3. **Credentials → Create credentials → OAuth client ID**：
+1. <https://console.cloud.google.com/auth/overview>（Google Auth Platform）→ 左上角選（或新增）這家店要用的專案，確認已經切換過去
+2. 這個專案第一次進來，按 **Get started**：
+   - App Information：App name 填店名（玩家登入時會看到），User support email 填店家的信箱
+   - Audience 選 **External**
+   - Contact Information 填店家的信箱
+   - 勾選同意 Google 的使用者資料政策 → **Create**
+   - Data Access（範圍）不用加：登入只用到基本的 email 與姓名
+3. <https://console.cloud.google.com/auth/audience> → Publishing status 按 **Publish app**，狀態從 Testing 變成 In production。★ 停在 Testing 的話，只有列在測試使用者名單裡的帳號能登入
+4. <https://console.cloud.google.com/auth/clients> → **Create client**：
    - Application type：**Web application**
+   - Name：這家店的識別（例如 `tutor-arthur`），只是給自己分辨用
    - Authorized JavaScript origins：只填這家店的前端網址
      ```
      <前端網址>
      ```
    - Authorized redirect URIs：留空（用的是彈出式登入，不走重新導向）
-4. 按 **Create**，複製 **Client ID**。後端的 `GOOGLE_CLIENT_ID` 與前端 `index.html` 的 `__GOOGLE_CLIENT_ID__` 填同一個值；Client Secret 用不到。
+5. 按 **Create**，複製 **Client ID**。後端的 `GOOGLE_CLIENT_ID` 與前端 `index.html` 的 `__GOOGLE_CLIENT_ID__` 填同一個值；Client Secret 用不到。
 
 ★ 來源只能是「協定＋網域＋埠號」：結尾不要斜線，也不能帶路徑。
 ★ 每家店（包括 demo）各用一個用戶端，不共用：共用的話，一家店的授權來源清單裡會有別家店的網址。
 ★ 正式用戶端不加 `http://localhost`：加了的話，任何人在自己電腦的 localhost 開一個頁面，都能拿這家店的 Client ID 叫出 Google 登入。本機測試另外用一個用戶端，見下一段。
 ★ Client ID 不是機密，本來就會出現在網頁原始碼裡；擋住別人盜用的是授權來源的白名單。
+★ 六個月沒被用過（沒有人用它登入、設定也沒改過）的用戶端，Google 會自動刪除；刪掉之後 30 天內可以在 Clients 頁的 Deleted credentials 還原。很久沒人用的店（例如 demo）登入突然整個失敗時，先到 Clients 頁確認用戶端還在。
 
-**本機測試用的用戶端**（整個專案建一次，之後一直留著）：
+**本機測試用的用戶端**（整個專案共用一個）：
 
-1. 在 demo 用的那個專案裡，**Credentials → Create credentials → OAuth client ID**，Application type 選 **Web application**，名稱填 `boo-king-king-web-local`
-2. Authorized JavaScript origins 只填：
+1. 在 demo 用的那個專案裡，<https://console.cloud.google.com/auth/clients> → **Create client**，Application type 選 **Web application**，名稱填 `boo-king-king-web-local`
+2. Authorized JavaScript origins 填這兩個（Google 的設定說明寫明本機測試兩個都要加）：
    ```
+   http://localhost
    http://localhost:5173
    ```
 3. 本機後端的 `.env`（不進 git）把 `GOOGLE_CLIENT_ID` 設成這個用戶端的 Client ID；本機前端開 `http://localhost:5173/?googleClientId=<這個 Client ID>`。`?googleClientId=` 只在 localhost 有效，`index.html` 不用改，正式站也不會讀它
+4. 半年沒用會被自動刪除（見上面）。要用時發現不見了：30 天內去還原；超過的話照第 1、2 步重建一個，`.env` 與網址裡的 Client ID 跟著換
 
 #### Part D. Render 後端
 
@@ -426,34 +432,40 @@ No need to create tables: the backend creates everything the first time it conne
 
 #### Part C. Google OAuth (one client per venue)
 
-1. <https://console.cloud.google.com> → pick (or create) the venue's project at the top left, and make sure it is now the active one
-2. Sidebar **APIs & Services → OAuth consent screen** (called Google Auth Platform in the newer UI):
-   - User type: **External**
-   - App name: the venue's name (players see it when signing in); both contact emails: the venue's mailbox
-   - Scopes: add none — sign-in only uses the basic email and name
-   - ★ When done, press **Publish app** so the status goes from Testing to In production. While it stays in Testing, only accounts on the test-user list can sign in
-3. **Credentials → Create credentials → OAuth client ID**:
+1. <https://console.cloud.google.com/auth/overview> (Google Auth Platform) → pick (or create) the venue's project at the top left, and make sure it is now the active one
+2. The first time in this project, press **Get started**:
+   - App Information: App name is the venue's name (players see it when signing in); User support email is the venue's mailbox
+   - Audience: **External**
+   - Contact Information: the venue's mailbox
+   - Tick the agreement to Google's user data policy → **Create**
+   - Data Access (scopes): add none — sign-in only uses the basic email and name
+3. <https://console.cloud.google.com/auth/audience> → under Publishing status press **Publish app** so the status goes from Testing to In production. ★ While it stays in Testing, only accounts on the test-user list can sign in
+4. <https://console.cloud.google.com/auth/clients> → **Create client**:
    - Application type: **Web application**
+   - Name: the venue's identifier (for example `tutor-arthur`), just so you can tell the clients apart
    - Authorized JavaScript origins: only the venue's frontend URL
      ```
      <frontend URL>
      ```
    - Authorized redirect URIs: leave empty (sign-in uses the popup flow, not redirects)
-4. Press **Create** and copy the **Client ID**. The backend's `GOOGLE_CLIENT_ID` and the frontend `index.html`'s `__GOOGLE_CLIENT_ID__` take the same value; the client secret is not used.
+5. Press **Create** and copy the **Client ID**. The backend's `GOOGLE_CLIENT_ID` and the frontend `index.html`'s `__GOOGLE_CLIENT_ID__` take the same value; the client secret is not used.
 
 ★ An origin is scheme + host + port only: no trailing slash and no path.
 ★ Every venue (the demo included) has its own client; none are shared. A shared client would put one venue's URL in another venue's list of authorized origins.
 ★ Never add `http://localhost` to a live client: with it, anyone can open a page on localhost on their own computer and bring up Google sign-in with this venue's Client ID. Local testing uses a separate client, described next.
 ★ The Client ID is not a secret — it is visible in the page source anyway. What stops others from using it is the authorized-origins allowlist.
+★ Google deletes a client automatically once it has gone six months unused (nobody signed in with it and its settings were not changed); for 30 days after that it can be restored under Deleted credentials on the Clients page. If sign-in suddenly fails for everyone at a venue nobody has used in a long while (the demo, say), first check on the Clients page that the client still exists.
 
-**The local test client** (create it once for the whole project and keep it):
+**The local test client** (one, shared by the whole project):
 
-1. In the project the demo uses, **Credentials → Create credentials → OAuth client ID**, Application type **Web application**, named `boo-king-king-web-local`
-2. Authorized JavaScript origins, only:
+1. In the project the demo uses, <https://console.cloud.google.com/auth/clients> → **Create client**, Application type **Web application**, named `boo-king-king-web-local`
+2. Authorized JavaScript origins, these two (Google's setup guide says local testing needs both):
    ```
+   http://localhost
    http://localhost:5173
    ```
 3. The local backend's `.env` (never committed) sets `GOOGLE_CLIENT_ID` to this client's ID; open the local frontend as `http://localhost:5173/?googleClientId=<this Client ID>`. `?googleClientId=` works only on localhost, so `index.html` stays unchanged and the live sites never read it
+4. It is deleted automatically after half a year without use (see above). If it is gone when you need it, restore it within 30 days; after that, create a new one with steps 1 and 2 and change the Client ID in `.env` and in the URL
 
 #### Part D. Render backend
 
