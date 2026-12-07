@@ -18,7 +18,7 @@
 **第一次拿到全部程式碼：**
 
 ```bash
-git clone --recurse-submodules git@github.com:beethoreven/boo-king-king.git
+git clone --recurse-submodules https://github.com/beethoreven/boo-king-king.git
 ```
 
 **已經 clone 過，只是要把子模組抓齊：**
@@ -356,7 +356,7 @@ One codebase serves several venues. Each venue has its own Neon database, its ow
 **First time cloning everything:**
 
 ```bash
-git clone --recurse-submodules git@github.com:beethoreven/boo-king-king.git
+git clone --recurse-submodules https://github.com/beethoreven/boo-king-king.git
 ```
 
 **Already cloned, just need the submodules:**
