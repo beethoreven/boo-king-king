@@ -222,7 +222,7 @@ python3 -c "import secrets; print(secrets.token_hex(32))"
 
 #### Part H. 店家資料與第一個管理員
 
-後端第一次連到這家店的資料庫時會建好所有資料表，其中 `settings` 表放店名、網址、寄件人這些會出現在使用者眼前的資料，預設值是 demo 的。服務起來之後，到 Neon 這家店的專案 → 左側 **SQL Editor**，執行：
+後端第一次連到這家店的資料庫時會建好所有資料表，其中 `settings` 表放店名、網址、寄件人這些會出現在使用者眼前的資料。下面這四個沒有預設值，一定要自己填。服務起來之後，到 Neon 這家店的專案 → 左側 **SQL Editor**，執行：
 
 ```sql
 UPDATE settings SET value = '<店名>'          WHERE key = 'site_name';
@@ -231,7 +231,8 @@ UPDATE settings SET value = '<寄件人名稱>'    WHERE key = 'sender_name';
 UPDATE settings SET value = '<寄件人 email>'  WHERE key = 'sender_email';
 ```
 
-★ `site_url` 是通知信按鈕的目標。沒改的話，信照樣寄得出去，按鈕卻連到 demo 的網站，而且不會有任何錯誤提醒你。
+★ 四個裡任何一個沒填，這家店的通知信一律不寄。後端啟動時與每次該寄信時，都會在 log 印出缺哪一個、怎麼補。
+★ `site_url` 是通知信按鈕的目標，要填這家店前端的網址。填錯的話信照樣寄得出去，按鈕卻連到別的地方，而且不會有任何錯誤提醒你。
 ★ 寄件人 email 要是 Brevo 帳號裡驗證過的寄件人。
 
 功能組態跟 demo 不同的話，同樣用 SQL 改 `functions` 表（每個值的意思見 backend 的 `db/functions.py`）。
@@ -574,7 +575,7 @@ python3 -c "import secrets; print(secrets.token_hex(32))"
 
 #### Part H. Venue details and the first admin
 
-The first time the backend connects to a venue's database it creates every table, including `settings`, which holds what users see — the venue's name, its URL, the email sender — with the demo's values as defaults. Once the service is up, open the venue's project in Neon → **SQL Editor** in the sidebar, and run:
+The first time the backend connects to a venue's database it creates every table, including `settings`, which holds what users see — the venue's name, its URL, the email sender. The four values below have no defaults and must be filled in. Once the service is up, open the venue's project in Neon → **SQL Editor** in the sidebar, and run:
 
 ```sql
 UPDATE settings SET value = '<venue name>'    WHERE key = 'site_name';
@@ -583,7 +584,8 @@ UPDATE settings SET value = '<sender name>'   WHERE key = 'sender_name';
 UPDATE settings SET value = '<sender email>'  WHERE key = 'sender_email';
 ```
 
-★ `site_url` is where the button in every notification email points. Left unchanged, emails still go out but the button leads to the demo site, and nothing reports an error.
+★ While any of the four is empty, the venue sends no email at all. On startup and at every would-be email, the backend logs which one is missing and how to fill it in.
+★ `site_url` is where the button in every notification email points, so it must be this venue's frontend URL. A wrong value still lets emails go out, but the button leads elsewhere and nothing reports an error.
 ★ The sender email must be a verified sender in the Brevo account.
 
 If the venue's feature configuration differs from the demo's, change the `functions` table with SQL the same way (what each value means is in the backend's `db/functions.py`).
