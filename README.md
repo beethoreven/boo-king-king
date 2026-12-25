@@ -188,7 +188,7 @@ git commit --allow-empty -m "Trigger Cloudflare build" && git push
    同一條分支的 **`wrangler.jsonc`**，`vars` 的 `API_BASE` 填 `<後端網址>/v/<店家識別>`：公開的劇本簡介由後端推到這個站上，站上的 Worker 會拿票券回去問這個網址。放簡介的 KV 不用自己建，第一次部署時會自動建好。
 
    改完 push，Cloudflare 會自動重新部署。
-4. 後端網址如果是新的主機，要加進前端 `_headers` 的 `connect-src` 與 `img-src`，否則瀏覽器會擋下所有 API 請求。共用服務與 demo 已經列了；前端的 `node --test` 會比對 `index.html`、`_headers` 與 `wrangler.jsonc`。
+4. 後端網址如果是新的主機，要加進前端 `_headers` 的 `connect-src`，否則瀏覽器會擋下所有 API 請求。共用服務與 demo 已經列了；前端的 `node --test` 會比對 `index.html`、`_headers` 與 `wrangler.jsonc`。
 
 #### Part G. 環境變數總覽（Render）
 
@@ -544,7 +544,7 @@ Once both URLs exist, go back and fill in these places. **Miss any one and sign-
    In **`wrangler.jsonc`** on the same branch, set `API_BASE` under `vars` to `<backend URL>/v/<venue id>`: the backend pushes public script intros to this site, and the site's Worker takes the ticket back to this URL to check it. The KV namespace that holds the intros needs no setup; the first deploy creates it.
 
    Push the change; Cloudflare redeploys automatically.
-4. If the backend URL is a new host, add it to `connect-src` and `img-src` in the frontend's `_headers`, or the browser blocks every API request. The shared service and the demo are already listed; the frontend's `node --test` cross-checks `index.html`, `_headers` and `wrangler.jsonc`.
+4. If the backend URL is a new host, add it to `connect-src` in the frontend's `_headers`, or the browser blocks every API request. The shared service and the demo are already listed; the frontend's `node --test` cross-checks `index.html`, `_headers` and `wrangler.jsonc`.
 
 #### Part G. Environment variables (Render)
 
