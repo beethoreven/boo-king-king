@@ -259,8 +259,8 @@ UPDATE users SET role = 1 WHERE lower(email) = lower('<店主的 Google email>')
 
 - 每日批次漏設不會有任何錯誤訊息，只會讓場次狀態慢慢失準、候補永遠不過期。
 - 每週遞減讓每個人的異常點數減 1。沒有它，點數只增不減，偶爾誤觸的老客人遲早會被累進停權封鎖。
-- ★ **保活不要放在這裡**，由前端站自己做：前端分支的 `wrangler.jsonc` 設 `triggers.crons`，推上去就生效（做法見 web 的 README「讓後端保持醒著」）。cron-job.org 等 30 秒就算失敗，服務從休眠醒來比那還久；連續失敗超過 25 次它會自動停用那個工作，之後就再也沒有人叫醒後端。
-- ★ 全天候保活每月 744 小時。要省時數就縮成營業時段，例如 `*/10 0-17,22-23 * * *`（UTC，台北 06:00–02:00，約 620 小時）。窗口要包住 00:00 的每日批次與每週遞減的時間：排在窗口外的請求會撞上冷啟動，cron-job.org 等不到。
+- ★ **保活不要放在這裡**，由前端站自己做：前端分支的 `wrangler.jsonc` 設 `triggers.crons`，推上去就生效（做法見 web 的 README「讓後端保持醒著」）。cron-job.org 的請求有時會被 Render 的入口直接回絕（403、429 或 503，沒有進到後端）；連續失敗超過 25 次它會自動停用那個工作，之後就再也沒有人叫醒後端。
+- ★ 全天候保活每月 744 小時。要省時數就縮成營業時段，例如 `*/10 0-17,22-23 * * *`（UTC，台北 06:00–02:00，約 620 小時）。窗口要包住 00:00 的每日批次與每週遞減的時間：排在窗口外的請求會撞上冷啟動，cron-job.org 只等 30 秒，可能等不到。
 - **不保活**的服務在 00:00 多半睡著，每日批次會撞上冷啟動。要避開的話，其中一條前端分支設 `"crons": ["55 15 * * *"]`（UTC，台北 23:55）先叫醒它；服務閒置 15 分鐘才休眠，00:00 打過來時還醒著。
 - 付費方案（Starter 以上）的服務不休眠，保活與暖機都不用設。
 
@@ -614,8 +614,8 @@ The daily and weekly batches do not run themselves: a free Render service spins 
 
 - A missing daily batch produces no error at all; session statuses just drift out of date and waitlist entries never expire.
 - The weekly decay lowers everyone's abuse points by one. Without it points only ever rise, and a long-standing customer who misfires now and then is eventually locked out by escalating suspension.
-- ★ **Do not put keep-alive here;** the frontend site does it: set `triggers.crons` in the frontend branch's `wrangler.jsonc` and it takes effect on push (see "Keeping the Backend Awake" in the web README). cron-job.org counts anything over 30 seconds as a failure, which is less than a sleeping service needs to wake; after more than 25 failures in a row it disables the job, and from then on nothing wakes the backend.
-- ★ Round-the-clock keep-alive costs 744 hours a month. To save hours, narrow it to business hours, e.g. `*/10 0-17,22-23 * * *` (UTC; 06:00–02:00 in Taipei, about 620 hours). The window must cover the 00:00 daily batch and the weekly decay: a request outside it meets a cold start, and cron-job.org does not wait long enough.
+- ★ **Do not put keep-alive here;** the frontend site does it: set `triggers.crons` in the frontend branch's `wrangler.jsonc` and it takes effect on push (see "Keeping the Backend Awake" in the web README). Render's edge sometimes rejects cron-job.org's requests outright (403, 429 or 503, without ever reaching the backend); after more than 25 failures in a row cron-job.org disables the job, and from then on nothing wakes the backend.
+- ★ Round-the-clock keep-alive costs 744 hours a month. To save hours, narrow it to business hours, e.g. `*/10 0-17,22-23 * * *` (UTC; 06:00–02:00 in Taipei, about 620 hours). The window must cover the 00:00 daily batch and the weekly decay: a request outside it meets a cold start, and cron-job.org, which waits only 30 seconds, may give up first.
 - A service that is **not** kept awake is usually asleep at 00:00, so the daily batch meets a cold start. To avoid that, set `"crons": ["55 15 * * *"]` (UTC; 23:55 in Taipei) on one of its frontend branches to wake it first; a service only sleeps after 15 idle minutes, so it is still awake when the 00:00 call arrives.
 - On a paid plan (Starter and above) the service never sleeps; no keep-alive or warm-up is needed.
 
