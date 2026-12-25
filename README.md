@@ -144,7 +144,8 @@ git branch -M main && git push -u origin main
 
 ★ Start Command 要用 gunicorn，不要用 `python app.py`（那是開發用的伺服器）。
 ★ 每個 gunicorn worker 最多同時開 `DB_MAX_CONCURRENT` 條資料庫連線（預設 5），2 個 worker 最多 10 條，Neon 免費方案夠用。調高 worker 數要一起想這個數字。
-★ Render 免費方案每月 750 小時是整個 workspace 共用的，全天候保活一個服務就用掉 744 小時，所以兩個要保活的服務不能放在同一個 workspace。照 Render 的文件，超過的話整個 workspace 的免費服務會一起停用到下個月。
+★ 改 `--threads` 時，正式店家共用的服務要一起設 `MAX_REQUESTS_PER_TENANT`（執行緒數減一，預設 3）：每家店同時處理的請求留不到全部，別家店才永遠有一條執行緒可用。
+★ **一個 workspace 只放一個免費服務。** 每月 750 小時與 5 GB 對外流量都是整個 workspace 共用的，一個服務整月醒著最多 744 小時，所以只放一個就用不完；放兩個的話加起來就可能超過，不保活的那一個也算——收到任何請求它就會醒。照 Render 的文件，超過的話整個 workspace 的免費服務會一起停用到下個月。
 
 #### Part E. Cloudflare 前端（每家店一個 Worker）
 
@@ -156,12 +157,12 @@ git branch -M main && git push -u origin main
 |---|---|
 | Project name | 跟那條分支 `wrangler.jsonc` 的 `name` 一樣（不一致會建置失敗） |
 | Production branch | 這家店的分支（demo 是 `main`） |
-| Build command | **留空**（純靜態，沒有建置步驟） |
+| Build command | **留空**（沒有建置步驟） |
 | Deploy command | `npx wrangler deploy`（預設值） |
 | Enable Preview builds | **取消勾選**。勾著的話，推其他分支也會在這個 Worker 底下建預覽版 |
 | Protect with Cloudflare Access | **不要勾**。勾了訪客要先登入 Cloudflare Access 才看得到網站 |
-| API token | **Create new token**（讓它自動建） |
-| Variable name / value | **留空**（那是給 Worker 程式用的，靜態站不需要） |
+| API token | **Create new token**（讓它自動建，權限已經包含部署時會用到的 Workers KV） |
+| Variable name / value | **留空**（要用的寫在 `wrangler.jsonc` 裡） |
 
 ★ 接上 Git 之後不會自己建置，要在那條分支再 push 一次（空 commit 也可以）：
 
@@ -184,8 +185,10 @@ git commit --allow-empty -m "Trigger Cloudflare build" && git push
    | `__BOO_KING_KING_VARIANT__` | 店家識別（跟 Render 上的一字不差） |
    | `__GOOGLE_CLIENT_ID__` | Part C 的 Client ID |
 
+   同一條分支的 **`wrangler.jsonc`**，`vars` 的 `API_BASE` 填 `<後端網址>/v/<店家識別>`：公開的劇本簡介由後端推到這個站上，站上的 Worker 會拿票券回去問這個網址。放簡介的 KV 不用自己建，第一次部署時會自動建好。
+
    改完 push，Cloudflare 會自動重新部署。
-4. 後端網址如果是新的主機，要加進前端 `_headers` 的 `connect-src` 與 `img-src`，否則瀏覽器會擋下所有 API 請求。共用服務與 demo 已經列了；前端的 `node --test` 會比對 `index.html` 與 `_headers`。
+4. 後端網址如果是新的主機，要加進前端 `_headers` 的 `connect-src` 與 `img-src`，否則瀏覽器會擋下所有 API 請求。共用服務與 demo 已經列了；前端的 `node --test` 會比對 `index.html`、`_headers` 與 `wrangler.jsonc`。
 
 #### Part G. 環境變數總覽（Render）
 
@@ -235,7 +238,7 @@ UPDATE settings SET value = '<寄件人 email>'  WHERE key = 'sender_email';
 ★ `site_url` 是通知信按鈕的目標，要填這家店前端的網址。填錯的話信照樣寄得出去，按鈕卻連到別的地方，而且不會有任何錯誤提醒你。
 ★ 寄件人 email 要是 Brevo 帳號裡驗證過的寄件人。
 
-功能組態跟 demo 不同的話，同樣用 SQL 改 `functions` 表（每個值的意思見 backend 的 `db/functions.py`）。
+功能組態跟 demo 不同的話，同樣用 SQL 改 `functions` 表（每個值的意思見 backend 的 `db/functions.py`）。玩家的訂場上限（同時幾筆、一小時幾筆、最遠幾天）與每天的通知信上限也在這張表。
 
 **第一個管理員**：自己註冊的帳號一律是一般玩家。先用店主的 Google 帳號在這家店的前端登入、填完註冊表單，再執行：
 
@@ -290,7 +293,7 @@ curl -X POST <後端網址>/v/<店家識別>/api/jobs/daily \
 
 ```json
 {"ended": 0, "cancelled": 0, "waitlist_expired": 0, "listing": 0, "audit_purged": 0,
- "stale_booked": 0, "intro_views_saved": 0, "intro_views_purged": 0}
+ "stale_booked": 0, "intro_views_saved": 0, "intro_views_purged": 0, "published": 0}
 ```
 
 ```bash
@@ -344,7 +347,7 @@ fetch(`${window.__BOO_KING_KING_API_HOST__}/v/${window.__BOO_KING_KING_VARIANT__
 
 1. 這家店的 Neon project（Part B）
 2. 這家店的 Google OAuth 用戶端（Part C），授權來源填這家店的前端網址
-3. 這家店的前端分支：從功能組態相同的那條分支分出來（跟 demo 一樣就從 `main` 分），只改 `index.html` 的設定（Part F 第 3 點）、`wrangler.jsonc` 的 `name` 與品牌（`style.css` 的 `:root` 配色、`brand-mark.png`、`favicon.png`）。`__BOO_KING_KING_API_HOST__` 填 `https://boo-king-king-api.onrender.com`；`_headers` 已經放行共用後端，不用改
+3. 這家店的前端分支：從功能組態相同的那條分支分出來（跟 demo 一樣就從 `main` 分），只改 `index.html` 的設定（Part F 第 3 點）、`wrangler.jsonc` 的 `name` 與 `vars.API_BASE`、品牌（`style.css` 的 `:root` 配色、`brand-mark.png`、`favicon.png`）。`__BOO_KING_KING_API_HOST__` 填 `https://boo-king-king-api.onrender.com`；`_headers` 已經放行共用後端，不用改
 4. 共用服務 `boo-king-king-api` 加環境變數（Part G 的多店家寫法）：`TENANTS` 後面加上店家識別，再加這家店的 `<前綴>__DATABASE_URL`、`<前綴>__GOOGLE_CLIENT_ID`、`<前綴>__ALLOWED_ORIGINS`、`<前綴>__JOB_TOKEN`（有用 LINE 再加兩個 LINE 變數）。★ 存檔會重新啟動服務，所有店家會斷線幾十秒，找沒人用的時間做。設定寫錯的話服務起不來（Render 會繼續跑舊版本），照錯誤訊息改就好
 5. 這家店的 Cloudflare Worker（Part E），Production branch 選這家店的分支
 6. 店家資料與第一個管理員（Part H）
@@ -497,7 +500,8 @@ The live venues share one service; the demo has another. Both are created the sa
 
 ★ The start command must use gunicorn, not `python app.py` (that is the development server).
 ★ Each gunicorn worker opens at most `DB_MAX_CONCURRENT` database connections at a time (default 5), so two workers means at most ten, which the Neon free plan handles. Raising the worker count means revisiting that number.
-★ Render's free plan gives 750 hours a month to the whole workspace, and keeping one service awake around the clock uses 744 of them — so two kept-awake services cannot share a workspace. Per Render's documentation, going over suspends every free service in the workspace until the next month.
+★ When `--threads` changes, set `MAX_REQUESTS_PER_TENANT` on the service the live venues share as well (thread count minus one, 3 by default): one venue may never have every thread in use, so the others always have one available.
+★ **One free service per workspace.** The 750 monthly hours and the 5 GB of outbound bandwidth are both shared by the whole workspace, and one service awake all month uses at most 744 hours — so a single one can never run out. Two together can, and the one not kept awake counts too: any request wakes it. Per Render's documentation, going over suspends every free service in the workspace until the next month.
 
 #### Part E. Cloudflare frontend (one Worker per venue)
 
@@ -509,12 +513,12 @@ Sidebar **Compute → Workers & Pages** → **Create application** (top right) �
 |---|---|
 | Project name | Same as `name` in that branch's `wrangler.jsonc` (a mismatch fails the build) |
 | Production branch | The venue's branch (`main` for the demo) |
-| Build command | **Leave empty** (static site, no build step) |
+| Build command | **Leave empty** (no build step) |
 | Deploy command | `npx wrangler deploy` (default) |
 | Enable Preview builds | **Uncheck**. Left on, pushing any other branch also builds a preview under this Worker |
 | Protect with Cloudflare Access | **Leave unchecked**. Checked, visitors must sign in through Cloudflare Access before they see the site |
-| API token | **Create new token** (let it generate one) |
-| Variable name / value | **Leave empty** (those are for Worker code; a static site needs none) |
+| API token | **Create new token** (let it generate one; its permissions already include the Workers KV access a deploy needs) |
+| Variable name / value | **Leave empty** (what is needed is in `wrangler.jsonc`) |
 
 ★ Connecting Git does not trigger a build; push that branch once more (an empty commit will do):
 
@@ -537,8 +541,10 @@ Once both URLs exist, go back and fill in these places. **Miss any one and sign-
    | `__BOO_KING_KING_VARIANT__` | The venue id (exactly as on Render) |
    | `__GOOGLE_CLIENT_ID__` | The Client ID from Part C |
 
+   In **`wrangler.jsonc`** on the same branch, set `API_BASE` under `vars` to `<backend URL>/v/<venue id>`: the backend pushes public script intros to this site, and the site's Worker takes the ticket back to this URL to check it. The KV namespace that holds the intros needs no setup; the first deploy creates it.
+
    Push the change; Cloudflare redeploys automatically.
-4. If the backend URL is a new host, add it to `connect-src` and `img-src` in the frontend's `_headers`, or the browser blocks every API request. The shared service and the demo are already listed; the frontend's `node --test` cross-checks `index.html` against `_headers`.
+4. If the backend URL is a new host, add it to `connect-src` and `img-src` in the frontend's `_headers`, or the browser blocks every API request. The shared service and the demo are already listed; the frontend's `node --test` cross-checks `index.html`, `_headers` and `wrangler.jsonc`.
 
 #### Part G. Environment variables (Render)
 
@@ -588,7 +594,7 @@ UPDATE settings SET value = '<sender email>'  WHERE key = 'sender_email';
 ★ `site_url` is where the button in every notification email points, so it must be this venue's frontend URL. A wrong value still lets emails go out, but the button leads elsewhere and nothing reports an error.
 ★ The sender email must be a verified sender in the Brevo account.
 
-If the venue's feature configuration differs from the demo's, change the `functions` table with SQL the same way (what each value means is in the backend's `db/functions.py`).
+If the venue's feature configuration differs from the demo's, change the `functions` table with SQL the same way (what each value means is in the backend's `db/functions.py`). The players' booking limits (how many at once, per hour, how many days ahead) and the daily email cap live in this table too.
 
 **The first admin**: self-registered accounts are always ordinary players. Sign in on the venue's frontend with the owner's Google account and complete the registration form, then run:
 
@@ -643,7 +649,7 @@ Expect a count per step, e.g.:
 
 ```json
 {"ended": 0, "cancelled": 0, "waitlist_expired": 0, "listing": 0, "audit_purged": 0,
- "stale_booked": 0, "intro_views_saved": 0, "intro_views_purged": 0}
+ "stale_booked": 0, "intro_views_saved": 0, "intro_views_purged": 0, "published": 0}
 ```
 
 ```bash
@@ -697,7 +703,7 @@ The backend code does not change and no new Render service is needed: a new venu
 
 1. The venue's Neon project (Part B)
 2. The venue's Google OAuth client (Part C), with the venue's frontend URL as an authorized origin
-3. The venue's frontend branch: branch off the branch with the same feature configuration (off `main` if it matches the demo), changing only the `index.html` settings (Part F, item 3), `name` in `wrangler.jsonc`, and the branding (the `:root` colours in `style.css`, `brand-mark.png`, `favicon.png`). Set `__BOO_KING_KING_API_HOST__` to `https://boo-king-king-api.onrender.com`; `_headers` already allows the shared backend
+3. The venue's frontend branch: branch off the branch with the same feature configuration (off `main` if it matches the demo), changing only the `index.html` settings (Part F, item 3), `name` and `vars.API_BASE` in `wrangler.jsonc`, and the branding (the `:root` colours in `style.css`, `brand-mark.png`, `favicon.png`). Set `__BOO_KING_KING_API_HOST__` to `https://boo-king-king-api.onrender.com`; `_headers` already allows the shared backend
 4. On the shared service `boo-king-king-api`, add environment variables (Part G, multi-venue format): append the venue id to `TENANTS`, then add the venue's `<PREFIX>__DATABASE_URL`, `<PREFIX>__GOOGLE_CLIENT_ID`, `<PREFIX>__ALLOWED_ORIGINS`, `<PREFIX>__JOB_TOKEN` (plus the two LINE variables if it uses LINE). ★ Saving restarts the service and every venue drops for tens of seconds, so do it when nobody is using it. A misconfiguration stops the service from booting (Render keeps running the old version); fix whatever the error names
 5. The venue's Cloudflare Worker (Part E), with the production branch set to the venue's branch
 6. Venue details and the first admin (Part H)
