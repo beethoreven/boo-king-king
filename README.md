@@ -256,13 +256,12 @@ UPDATE users SET role = 1 WHERE lower(email) = lower('<店主的 Google email>')
 |---|---|---|---|---|---|
 | 每日批次 | 每家店 | `<後端網址>/v/<店家識別>/api/jobs/daily` | POST | `0 0 * * *` | `X-Job-Token: <這家店的 JOB_TOKEN>` |
 | 每週遞減 | 每家店 | `<後端網址>/v/<店家識別>/api/jobs/weekly` | POST | `0 8 * * 1` | `X-Job-Token: <這家店的 JOB_TOKEN>` |
-| 保活 | 每個要保活的服務一支 | `<後端網址>/api/health` | GET | `*/10 * * * *` | 不用 |
 
 - 每日批次漏設不會有任何錯誤訊息，只會讓場次狀態慢慢失準、候補永遠不過期。
 - 每週遞減讓每個人的異常點數減 1。沒有它，點數只增不減，偶爾誤觸的老客人遲早會被累進停權封鎖。
-- ★ 保活只能打 `/api/health`，而且不帶 `/v/<店家識別>` 前綴。不要打 `/api/ready`：它會連資料庫，每 10 分鐘叫醒 Neon 一次，會把每月的運算時數燒光。
-- ★ 全天候保活每月 744 小時。要省時數就縮成營業時段，例如 `*/10 6-23,0-1 * * *`（06:00–02:00，約 620 小時）。窗口要包住 00:00 的每日批次與每週遞減的時間：排在窗口外的請求會撞上約 30 秒的冷啟動，而 cron-job.org 免費方案等 30 秒就斷線。
-- **不保活**的服務：保活換成暖機，排程 `50,55 23 * * *`，打同一個 `/api/health`。★ 故意打兩次：23:50 那次撞冷啟動、大概率逾時，23:55 那次一定成功，連續失敗次數就會歸零；cron-job.org 連續失敗超過 25 次會自動停用那個工作。服務閒置 15 分鐘才休眠，所以 00:00 每日批次打過來時還醒著。
+- ★ **保活不要放在這裡**，由前端站自己做：前端分支的 `wrangler.jsonc` 設 `triggers.crons`，推上去就生效（做法見 web 的 README「讓後端保持醒著」）。cron-job.org 等 30 秒就算失敗，服務從休眠醒來比那還久；連續失敗超過 25 次它會自動停用那個工作，之後就再也沒有人叫醒後端。
+- ★ 全天候保活每月 744 小時。要省時數就縮成營業時段，例如 `*/10 0-17,22-23 * * *`（UTC，台北 06:00–02:00，約 620 小時）。窗口要包住 00:00 的每日批次與每週遞減的時間：排在窗口外的請求會撞上冷啟動，cron-job.org 等不到。
+- **不保活**的服務在 00:00 多半睡著，每日批次會撞上冷啟動。要避開的話，其中一條前端分支設 `"crons": ["55 15 * * *"]`（UTC，台北 23:55）先叫醒它；服務閒置 15 分鐘才休眠，00:00 打過來時還醒著。
 - 付費方案（Starter 以上）的服務不休眠，保活與暖機都不用設。
 
 所有店家的排程可以放在同一個 cron-job.org 帳號：它只存網址與 `JOB_TOKEN`，而這個 token 保護的端點都只動已經過去的資料、重跑安全，被提早觸發做的事跟 00:00 自己跑一樣。★ 哪天在 `JOB_TOKEN` 後面加了有破壞性的端點，這個結論要重新評估。
@@ -275,7 +274,7 @@ UPDATE users SET role = 1 WHERE lower(email) = lower('<店主的 Google email>')
 4. **URL** 填上表的網址
 5. **Schedule** 切到 expert mode，貼上表的 cron 字串
 6. 展開 **Advanced**：
-   - **Request method** 改成 `POST`（每日、每週批次才要；保活與暖機維持 GET）
+   - **Request method** 改成 `POST`
    - **Headers** 新增一列：名稱 `X-Job-Token`，值是 Render 上這家店的 `JOB_TOKEN`
    - 開啟失敗通知，寄到店家的信箱
 7. 存檔，然後在工作的詳情頁手動執行一次，展開執行紀錄看回應
@@ -347,11 +346,11 @@ fetch(`${window.__BOO_KING_KING_API_HOST__}/v/${window.__BOO_KING_KING_VARIANT__
 
 1. 這家店的 Neon project（Part B）
 2. 這家店的 Google OAuth 用戶端（Part C），授權來源填這家店的前端網址
-3. 這家店的前端分支：從功能組態相同的那條分支分出來（跟 demo 一樣就從 `main` 分），只改 `index.html` 的設定（Part F 第 3 點）、`wrangler.jsonc` 的 `name` 與 `vars.API_BASE`、品牌（`style.css` 的 `:root` 配色、`brand-mark.png`、`favicon.png`）。`__BOO_KING_KING_API_HOST__` 填 `https://boo-king-king-api.onrender.com`；`_headers` 已經放行共用後端，不用改
+3. 這家店的前端分支：從功能組態相同的那條分支分出來（跟 demo 一樣就從 `main` 分），只改 `index.html` 的設定（Part F 第 3 點）、`wrangler.jsonc` 的 `name`、`vars.API_BASE` 與 `triggers.crons`（共用後端寫 `[]`）、品牌（`style.css` 的 `:root` 配色、`brand-mark.png`、`favicon.png`）。`__BOO_KING_KING_API_HOST__` 填 `https://boo-king-king-api.onrender.com`；`_headers` 已經放行共用後端，不用改
 4. 共用服務 `boo-king-king-api` 加環境變數（Part G 的多店家寫法）：`TENANTS` 後面加上店家識別，再加這家店的 `<前綴>__DATABASE_URL`、`<前綴>__GOOGLE_CLIENT_ID`、`<前綴>__ALLOWED_ORIGINS`、`<前綴>__JOB_TOKEN`（有用 LINE 再加兩個 LINE 變數）。★ 存檔會重新啟動服務，所有店家會斷線幾十秒，找沒人用的時間做。設定寫錯的話服務起不來（Render 會繼續跑舊版本），照錯誤訊息改就好
 5. 這家店的 Cloudflare Worker（Part E），Production branch 選這家店的分支
 6. 店家資料與第一個管理員（Part H）
-7. cron-job.org 加這家店的每日、每週批次（Part I），網址帶 `/v/<店家識別>/`、標頭帶這家店的 `JOB_TOKEN`。保活不用加：共用服務只要一支
+7. cron-job.org 加這家店的每日、每週批次（Part I），網址帶 `/v/<店家識別>/`、標頭帶這家店的 `JOB_TOKEN`
 8. 照 Part J 驗證
 
 ---
@@ -612,13 +611,12 @@ The daily and weekly batches do not run themselves: a free Render service spins 
 |---|---|---|---|---|---|
 | Daily batch | Every venue | `<backend URL>/v/<venue id>/api/jobs/daily` | POST | `0 0 * * *` | `X-Job-Token: <that venue's JOB_TOKEN>` |
 | Weekly decay | Every venue | `<backend URL>/v/<venue id>/api/jobs/weekly` | POST | `0 8 * * 1` | `X-Job-Token: <that venue's JOB_TOKEN>` |
-| Keep-alive | One per kept-awake service | `<backend URL>/api/health` | GET | `*/10 * * * *` | none |
 
 - A missing daily batch produces no error at all; session statuses just drift out of date and waitlist entries never expire.
 - The weekly decay lowers everyone's abuse points by one. Without it points only ever rise, and a long-standing customer who misfires now and then is eventually locked out by escalating suspension.
-- ★ Keep-alive must hit `/api/health`, without the `/v/<venue id>` prefix. Never `/api/ready`: it touches the database, so calling it every 10 minutes wakes Neon each time and burns the month's compute allowance.
-- ★ Round-the-clock keep-alive costs 744 hours a month. To save hours, narrow it to business hours, e.g. `*/10 6-23,0-1 * * *` (06:00–02:00, about 620 hours). The window must cover the 00:00 daily batch and the weekly decay: a request outside it meets a cold start of about 30 seconds, and cron-job.org's free plan hangs up after 30.
-- A service **not** kept awake: replace keep-alive with a warm-up on `50,55 23 * * *` against the same `/api/health`. ★ It deliberately fires twice: the 23:50 call meets the cold start and most likely times out, the 23:55 call always succeeds and resets the failure streak — cron-job.org deactivates a job after more than 25 consecutive failures. A service only sleeps after 15 idle minutes, so it is still awake when the 00:00 daily batch arrives.
+- ★ **Do not put keep-alive here;** the frontend site does it: set `triggers.crons` in the frontend branch's `wrangler.jsonc` and it takes effect on push (see "Keeping the Backend Awake" in the web README). cron-job.org counts anything over 30 seconds as a failure, which is less than a sleeping service needs to wake; after more than 25 failures in a row it disables the job, and from then on nothing wakes the backend.
+- ★ Round-the-clock keep-alive costs 744 hours a month. To save hours, narrow it to business hours, e.g. `*/10 0-17,22-23 * * *` (UTC; 06:00–02:00 in Taipei, about 620 hours). The window must cover the 00:00 daily batch and the weekly decay: a request outside it meets a cold start, and cron-job.org does not wait long enough.
+- A service that is **not** kept awake is usually asleep at 00:00, so the daily batch meets a cold start. To avoid that, set `"crons": ["55 15 * * *"]` (UTC; 23:55 in Taipei) on one of its frontend branches to wake it first; a service only sleeps after 15 idle minutes, so it is still awake when the 00:00 call arrives.
 - On a paid plan (Starter and above) the service never sleeps; no keep-alive or warm-up is needed.
 
 All venues' jobs can live in one cron-job.org account: it stores only URLs and `JOB_TOKEN`s, and the endpoints that token protects act solely on data already in the past and are safe to re-run, so an early trigger does exactly what 00:00 would have done. ★ If anything destructive is ever put behind `JOB_TOKEN`, this conclusion has to be re-evaluated.
@@ -631,7 +629,7 @@ All venues' jobs can live in one cron-job.org account: it stores only URLs and `
 4. **URL**: from the table above
 5. **Schedule**: switch to expert mode and paste the cron string from the table
 6. Expand **Advanced**:
-   - **Request method** → `POST` (daily and weekly batches only; keep-alive and warm-up stay GET)
+   - **Request method** → `POST`
    - **Headers** → add `X-Job-Token` with that venue's `JOB_TOKEN` from Render
    - Turn on failure notifications to the venue's mailbox
 7. Save, then trigger a manual run from the job's detail page and open the execution history to read the response
@@ -703,9 +701,9 @@ The backend code does not change and no new Render service is needed: a new venu
 
 1. The venue's Neon project (Part B)
 2. The venue's Google OAuth client (Part C), with the venue's frontend URL as an authorized origin
-3. The venue's frontend branch: branch off the branch with the same feature configuration (off `main` if it matches the demo), changing only the `index.html` settings (Part F, item 3), `name` and `vars.API_BASE` in `wrangler.jsonc`, and the branding (the `:root` colours in `style.css`, `brand-mark.png`, `favicon.png`). Set `__BOO_KING_KING_API_HOST__` to `https://boo-king-king-api.onrender.com`; `_headers` already allows the shared backend
+3. The venue's frontend branch: branch off the branch with the same feature configuration (off `main` if it matches the demo), changing only the `index.html` settings (Part F, item 3), `name`, `vars.API_BASE` and `triggers.crons` in `wrangler.jsonc` (`[]` on the shared backend), and the branding (the `:root` colours in `style.css`, `brand-mark.png`, `favicon.png`). Set `__BOO_KING_KING_API_HOST__` to `https://boo-king-king-api.onrender.com`; `_headers` already allows the shared backend
 4. On the shared service `boo-king-king-api`, add environment variables (Part G, multi-venue format): append the venue id to `TENANTS`, then add the venue's `<PREFIX>__DATABASE_URL`, `<PREFIX>__GOOGLE_CLIENT_ID`, `<PREFIX>__ALLOWED_ORIGINS`, `<PREFIX>__JOB_TOKEN` (plus the two LINE variables if it uses LINE). ★ Saving restarts the service and every venue drops for tens of seconds, so do it when nobody is using it. A misconfiguration stops the service from booting (Render keeps running the old version); fix whatever the error names
 5. The venue's Cloudflare Worker (Part E), with the production branch set to the venue's branch
 6. Venue details and the first admin (Part H)
-7. Add the venue's daily and weekly jobs on cron-job.org (Part I), with `/v/<venue id>/` in the URL and that venue's `JOB_TOKEN` in the header. No new keep-alive: the shared service needs only one
+7. Add the venue's daily and weekly jobs on cron-job.org (Part I), with `/v/<venue id>/` in the URL and that venue's `JOB_TOKEN` in the header
 8. Verify as in Part J
