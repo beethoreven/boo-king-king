@@ -4,3 +4,6 @@
 [submodule "boo-king-king-web"]
 	path = boo-king-king-web
 	url = https://github.com/beethoreven/boo-king-king-web.git
+[submodule "boo-king-king-playwright"]
+	path = boo-king-king-playwright
+	url = https://github.com/beethoreven/boo-king-king-playwright.git

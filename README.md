@@ -12,6 +12,7 @@
 |---|---|---|
 | 後端 API | [`boo-king-king-backend`](https://github.com/beethoreven/boo-king-king-backend) | Render：正式店家共用 `boo-king-king-api`（手動部署）；demo 是另一個服務（push 就自動部署） |
 | 前端網站 | [`boo-king-king-web`](https://github.com/beethoreven/boo-king-king-web) | Cloudflare Workers：每家店一個 Worker，各接自己的分支（demo 是 `main`） |
+| 端對端測試 | [`boo-king-king-playwright`](https://github.com/beethoreven/boo-king-king-playwright) | 不部署。用 Playwright 在本機測網站與後端 |
 
 ### 使用方式
 
@@ -51,7 +52,7 @@ git commit -m "Update boo-king-king-backend submodule pointer"
 
 三個 repo 都可以設 Private：前端用 Cloudflare Workers 部署，不需要公開（GitHub Pages 的免費方案只能從公開 repo 發佈，而且一個 repo 只能掛一個自訂網域，多店家會卡住）。
 
-**順序不能反**：先推兩個 submodule，再推 meta。meta 記錄的是 submodule 的 commit，反過來會指向 GitHub 上還不存在的 commit。
+**順序不能反**：先推各個 submodule，再推 meta。meta 記錄的是 submodule 的 commit，反過來會指向 GitHub 上還不存在的 commit。
 
 ```bash
 cd boo-king-king-backend
@@ -367,6 +368,7 @@ One codebase serves several venues. Each venue has its own Neon database, its ow
 |---|---|---|
 | Backend API | [`boo-king-king-backend`](https://github.com/beethoreven/boo-king-king-backend) | Render: the live venues share `boo-king-king-api` (deployed manually); the demo is a separate service (deploys on every push) |
 | Frontend | [`boo-king-king-web`](https://github.com/beethoreven/boo-king-king-web) | Cloudflare Workers: one Worker per venue, each tracking its own branch (the demo tracks `main`) |
+| End-to-end tests | [`boo-king-king-playwright`](https://github.com/beethoreven/boo-king-king-playwright) | Not deployed. Runs the site and the backend locally with Playwright |
 
 ### Usage
 
@@ -406,7 +408,7 @@ Replace `<backend URL>`, `<frontend URL>` and `<venue id>` below with real value
 
 All three repos can be Private: the frontend deploys through Cloudflare Workers and does not need to be public (GitHub Pages on the free plan publishes only from public repos and allows one custom domain per repo, which would block the multi-venue setup).
 
-**Order matters**: push both submodules first, then the meta repo. The meta repo records submodule commits; reversed, it would point at commits that do not exist on GitHub yet.
+**Order matters**: push the submodules first, then the meta repo. The meta repo records submodule commits; reversed, it would point at commits that do not exist on GitHub yet.
 
 ```bash
 cd boo-king-king-backend
